@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+data/hf-cache/
+data/outputs/
+data/inputs/
+data/comfy/models/
+data/comfy/input/
+data/comfy/output/
+data/comfy/user/
+.env

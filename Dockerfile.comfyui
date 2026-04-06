@@ -1,0 +1,49 @@
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ARG ALL_PROXY
+ARG NO_PROXY
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HTTP_PROXY=${HTTP_PROXY} \
+    HTTPS_PROXY=${HTTPS_PROXY} \
+    ALL_PROXY=${ALL_PROXY} \
+    NO_PROXY=${NO_PROXY}
+
+RUN apt-get -o Acquire::Retries=5 update && apt-get install -y --fix-missing --no-install-recommends \
+    python3 \
+    python3-dev \
+    python3-pip \
+    build-essential \
+    git \
+    libgl1 \
+    libglib2.0-0 \
+    libjpeg-dev \
+    zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt
+
+RUN git clone https://github.com/comfyanonymous/ComfyUI.git /opt/ComfyUI
+
+WORKDIR /opt/ComfyUI
+
+RUN python3 -m pip install --upgrade pip setuptools wheel && \
+    python3 -m pip install --extra-index-url https://download.pytorch.org/whl/cu124 torch==2.6.0 torchvision==0.21.0 && \
+    python3 -m pip install -r requirements.txt
+
+RUN git clone https://github.com/city96/ComfyUI-GGUF.git /opt/ComfyUI/custom_nodes/ComfyUI-GGUF && \
+    if [ -f /opt/ComfyUI/custom_nodes/ComfyUI-GGUF/requirements.txt ]; then \
+      python3 -m pip install -r /opt/ComfyUI/custom_nodes/ComfyUI-GGUF/requirements.txt; \
+    fi
+
+COPY docker/comfyui/start-comfyui.sh /usr/local/bin/start-comfyui.sh
+RUN chmod +x /usr/local/bin/start-comfyui.sh
+
+EXPOSE 8188
+
+CMD ["start-comfyui.sh"]

@@ -1,0 +1,88 @@
+services:
+  qwen-image-edit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      network: host
+      args:
+        HTTP_PROXY: ${BUILD_HTTP_PROXY:-http://127.0.0.1:7890}
+        HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-http://127.0.0.1:7890}
+        ALL_PROXY: ${BUILD_ALL_PROXY:-http://127.0.0.1:7890}
+        NO_PROXY: ${BUILD_NO_PROXY:-localhost,127.0.0.1}
+    container_name: qwen-image-edit
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - qwen-image-edit-comfy
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+      MODEL_PROFILE: ${MODEL_PROFILE:-qwen_edit_2511_gguf_q4}
+      MODEL_ID: ${MODEL_ID:-}
+      TORCH_DTYPE: ${TORCH_DTYPE:-float16}
+      USE_CPU_OFFLOAD: ${USE_CPU_OFFLOAD:-true}
+      USE_SEQUENTIAL_CPU_OFFLOAD: ${USE_SEQUENTIAL_CPU_OFFLOAD:-true}
+      MAX_INPUT_IMAGES: ${MAX_INPUT_IMAGES:-4}
+      OUTPUT_DIR: /data/outputs
+      INPUT_DIR: /data/inputs
+      IMAGE_DEFAULT_STEPS: ${IMAGE_DEFAULT_STEPS:-20}
+      IMAGE_MAX_STEPS: ${IMAGE_MAX_STEPS:-30}
+      PRELOAD_MODEL: ${PRELOAD_MODEL:-false}
+      GPU_MAX_MEMORY: ${GPU_MAX_MEMORY:-10GiB}
+      CPU_MAX_MEMORY: ${CPU_MAX_MEMORY:-26GiB}
+      COMFYUI_BASE_URL: ${COMFYUI_BASE_URL:-http://127.0.0.1:8188}
+      COMFYUI_WORKFLOW_PATH: ${COMFYUI_WORKFLOW_PATH:-/app/config/comfy/workflows/qwen_image_edit_2511_gguf.json}
+      COMFYUI_POLL_INTERVAL_SECONDS: ${COMFYUI_POLL_INTERVAL_SECONDS:-2.0}
+      COMFYUI_TIMEOUT_SECONDS: ${COMFYUI_TIMEOUT_SECONDS:-1800}
+      GGUF_MODEL_FILE: ${GGUF_MODEL_FILE:-qwen-image-edit-2511-Q4_K_S.gguf}
+      GGUF_CLIP_FILE: ${GGUF_CLIP_FILE:-qwen_2.5_vl_7b_fp8_scaled.safetensors}
+      GGUF_VAE_FILE: ${GGUF_VAE_FILE:-qwen_image_vae.safetensors}
+    volumes:
+      - ./data/inputs:/data/inputs
+      - ./data/outputs:/data/outputs
+      - ./config:/app/config
+    gpus: all
+    shm_size: "2gb"
+  qwen-image-edit-comfy:
+    build:
+      context: .
+      dockerfile: Dockerfile.comfyui
+      network: host
+      args:
+        HTTP_PROXY: ${BUILD_HTTP_PROXY:-http://127.0.0.1:7890}
+        HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-http://127.0.0.1:7890}
+        ALL_PROXY: ${BUILD_ALL_PROXY:-http://127.0.0.1:7890}
+        NO_PROXY: ${BUILD_NO_PROXY:-localhost,127.0.0.1}
+    container_name: qwen-image-edit-comfy
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      COMFYUI_PORT: ${COMFYUI_PORT:-8188}
+      COMFYUI_ARGS: ${COMFYUI_ARGS:---listen 0.0.0.0 --port 8188}
+      HTTP_PROXY: ${RUNTIME_HTTP_PROXY:-http://127.0.0.1:7890}
+      HTTPS_PROXY: ${RUNTIME_HTTPS_PROXY:-http://127.0.0.1:7890}
+      ALL_PROXY: ${RUNTIME_ALL_PROXY:-http://127.0.0.1:7890}
+      NO_PROXY: ${RUNTIME_NO_PROXY:-localhost,127.0.0.1}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - ./data/comfy/models:/opt/ComfyUI/models
+      - ./data/comfy/input:/opt/ComfyUI/input
+      - ./data/comfy/output:/opt/ComfyUI/output
+      - ./data/comfy/user:/opt/ComfyUI/user
+    gpus: all
+    shm_size: "2gb"
+  qwen-image-edit-ui:
+    image: vibe-qwen-image-edit:latest
+    container_name: qwen-image-edit-ui
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - qwen-image-edit
+    environment:
+      GRADIO_SERVER_NAME: 0.0.0.0
+      GRADIO_SERVER_PORT: ${GRADIO_PORT:-7860}
+      BACKEND_BASE_URL: http://127.0.0.1:${SERVICE_PORT:-8000}
+    command:
+      - python3
+      - /app/app/gradio_app.py
